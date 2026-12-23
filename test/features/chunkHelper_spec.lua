@@ -85,3 +85,68 @@ describe("indentHelper", function()
         end
     end)
 end)
+
+describe("chunkHelper.get_chunk_range with treesitter", function()
+    -- Neovim does not bundle a YAML parser
+    local has_yaml = #vim.api.nvim_get_runtime_file("parser/yaml.*", false) > 0
+    local bufnr
+
+    before_each(function()
+        bufnr = vim.api.nvim_create_buf(false, true)
+        vim.api.nvim_set_current_buf(bufnr)
+    end)
+
+    after_each(function()
+        vim.api.nvim_buf_delete(bufnr, { force = true })
+    end)
+
+    ---@return number, number
+    local function range_at(row, col)
+        local _, scope = chunkHelper.get_chunk_range({
+            pos = { bufnr = bufnr, row = row, col = col },
+            use_treesitter = true,
+        })
+        return scope.start, scope.finish
+    end
+
+    local test_yaml = has_yaml and it or pending
+    test_yaml("leaves a dedented trailing comment out of the block before it", function()
+        vim.bo[bufnr].filetype = "yaml"
+        vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {
+            "root:",
+            "  a:",
+            "    x: 1",
+            "    y: 2",
+            "  # about b",
+            "  b:",
+            "    z: 3",
+        })
+        vim.treesitter.get_parser(bufnr, "yaml"):parse()
+
+        assert.same({ 1, 3 }, { range_at(2, 4) })
+        -- the comment belongs to root, not to a
+        assert.same({ 0, 6 }, { range_at(4, 2) })
+    end)
+
+    test_yaml("shows the block a key belongs to, not the one it opens", function()
+        vim.bo[bufnr].filetype = "yaml"
+        vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "root:", "  a:", "    x: 1", "  b: 2" })
+        vim.treesitter.get_parser(bufnr, "yaml"):parse()
+
+        assert.same({ 0, 3 }, { range_at(1, 2) })
+    end)
+
+    it("keeps the block a line opens when it has a closing line", function()
+        vim.bo[bufnr].filetype = "lua"
+        vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {
+            "local function f()",
+            "  if x then",
+            "    y()",
+            "  end",
+            "end",
+        })
+        vim.treesitter.get_parser(bufnr, "lua"):parse()
+
+        assert.same({ 1, 3 }, { range_at(1, 2) })
+    end)
+end)

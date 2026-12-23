@@ -37,7 +37,7 @@ local default_conf = {
 独有的配置项为 `use_treesitter`，`chars`，`textobject`，`max_file_size`，`error_sign`，`duration`，`delay`，`straight`
 
 - `use_treesitter` 是用来控制是否使用 treesitter 来高亮代码块，默认为 true。
-  如果该项被设置为 true，他是通过自底向上的查找树的节点，直至找到匹配的节点类型，以此获取相应的 chunk 范围的。而如果设置为 false，将使用 vim 的 `searchpair` 来查找最近的相邻大括号来推断位置（也因此导致 Python 等脚本语言无法正常使用该 mod）
+  如果该项被设置为 true，他是通过自底向上的查找树的节点，直至找到匹配的节点类型，以此获取相应的 chunk 范围的。而如果设置为 false，将使用 vim 的 `searchpair` 来查找最近的相邻大括号来推断位置（也因此导致 Python 等脚本语言无法正常使用该 mod）。对于没有闭合行的代码块（如 YAML、Python），开启代码块的那一行属于外层代码块，因此光标位于某个键上时，显示的是该键所在的代码块
 
 - `chars` 是一个表，其中的字符用来指示用哪些字符来渲染 chunk，这个表中包含六个部分
 
@@ -74,7 +74,7 @@ local default_conf = {
 
 - `delay` 从移动光标到动画开始间隔的时间，以毫秒为单位，默认 300 ms，设置为 0 可以取消动画效果
 
-- `straight` 是一个布尔值，默认为 false。当设置为 true 时，chunk 将以对齐到代码块缩进层级的垂直直线渲染，省去顶部（`╭─`）和底部（`╰─>`）的弯折连接符，呈现出类似缩进参考线的简洁样式。
+- `straight` 是一个布尔值，默认为 false。当设置为 true 时，chunk 将以对齐到代码块缩进层级的垂直直线渲染，省去顶部（`╭─`）和底部（`╰─>`）的弯折连接符，呈现出类似缩进参考线的简洁样式。对于在自身缩进处没有闭合行的代码块（如 YAML、Python），竖线会延伸到代码块的最后一行。
 
 对于通用的配置（在 [README](../../README.zh-CN.md) 中有提到），仅有部分需要特别注意：
 

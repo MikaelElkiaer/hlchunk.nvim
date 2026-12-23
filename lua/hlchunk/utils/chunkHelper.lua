@@ -1,6 +1,7 @@
 local treesitter = vim.treesitter
 local fn = vim.fn
 local Scope = require("hlchunk.utils.scope")
+local cFunc = require("hlchunk.utils.cFunc")
 local ft = require("hlchunk.utils.ts_node_type")
 
 local function is_suit_type(node_type)
@@ -57,6 +58,33 @@ local function get_chunk_range_by_context(pos)
     return chunkHelper.CHUNK_RANGE_RET.OK, Scope(pos.bufnr, beg_row - 1, end_row - 1)
 end
 
+---Move the end row up past trailing blank and comment rows that are not indented
+---deeper than the start row. Grammars without closing tokens (e.g. tree-sitter-yaml)
+---attach such a comment to the preceding nested block, though it belongs outside it.
+---@param bufnr number
+---@param node_start number 0-index
+---@param node_end number 0-index
+---@return number node_end 0-index
+local function trim_trailing_comments(bufnr, node_start, node_end)
+    local start_indent = cFunc.get_indent(bufnr, node_start)
+    while node_end > node_start do
+        local line = vim.api.nvim_buf_get_lines(bufnr, node_end, node_end + 1, false)[1] or ""
+        local col = line:find("%S")
+        if col then
+            if cFunc.get_indent(bufnr, node_end) > start_indent then
+                break
+            end
+            -- col is 1-index (string.find), get_node takes a 0-index col
+            local node = treesitter.get_node({ bufnr = bufnr, pos = { node_end, col - 1 } })
+            if not (node and node:type():find("comment")) then
+                break
+            end
+        end
+        node_end = node_end - 1
+    end
+    return node_end
+end
+
 ---@param pos HlChunk.Pos 0-index for row, 0-index for col, API-indexing
 local function get_chunk_range_by_treesitter(pos)
     if not has_treesitter(pos.bufnr) then
@@ -78,9 +106,19 @@ local function get_chunk_range_by_treesitter(pos)
     while cursor_node do
         local node_type = cursor_node:type()
         local node_start, _, node_end, _ = cursor_node:range()
-        if node_start ~= node_end and is_suit_type(node_type) then
-            return cursor_node:has_error() and chunkHelper.CHUNK_RANGE_RET.CHUNK_ERR or chunkHelper.CHUNK_RANGE_RET.OK,
-                Scope(pos.bufnr, node_start, node_end)
+        if is_suit_type(node_type) then
+            node_end = trim_trailing_comments(pos.bufnr, node_start, node_end)
+            -- after trimming, the cursor may sit on a comment outside the node
+            local contains_cursor = node_start ~= node_end and node_end >= pos.row
+            -- A block without a closing line (YAML, Python) is opened by its first row, which
+            -- belongs to the enclosing block, as the rows around it at the same indent do.
+            local opened_on_cursor_row = node_start == pos.row
+                and cFunc.get_indent(pos.bufnr, node_end) > cFunc.get_indent(pos.bufnr, node_start)
+            if contains_cursor and not opened_on_cursor_row then
+                return cursor_node:has_error() and chunkHelper.CHUNK_RANGE_RET.CHUNK_ERR
+                    or chunkHelper.CHUNK_RANGE_RET.OK,
+                    Scope(pos.bufnr, node_start, node_end)
+            end
         end
         local parent_node = cursor_node:parent()
         if parent_node == cursor_node then

@@ -47,6 +47,22 @@ describe("chunk connectors", function()
         assert.same({ { "╭" }, { "│" }, { "╰" } }, render(1, 1, 1, true))
     end)
 
+    it("draws a straight line through a last row that has no closing line", function()
+        local function straight_rows(lines)
+            api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
+            local mod = Chunk({ enable = true, straight = true }, { shiftwidth = 2, leftcol = 0 })
+            mod:render(Scope(bufnr, 0, #lines - 1), { lazy = false, error = false })
+            local rows = {}
+            for _, mark in ipairs(api.nvim_buf_get_extmarks(bufnr, mod.meta.ns_id, 0, -1, { details = true })) do
+                table.insert(rows, { mark[2], mark[4].virt_text_win_col })
+            end
+            return rows
+        end
+
+        assert.same({ { 1, 0 }, { 2, 0 } }, straight_rows({ "a:", "  b: 1", "  c: 2" }))
+        assert.same({ { 1, 0 } }, straight_rows({ "if x {", "  y();", "}" }))
+    end)
+
     it("fits each connector to its own indentation without animation", function()
         assert.same({ { "╭" }, { "│" }, { "╰", "─", ">" } }, render(1, 3, 2, false))
         assert.same({ { "╭", "─" }, { "│" }, { "╰" } }, render(2, 1, 2, false))

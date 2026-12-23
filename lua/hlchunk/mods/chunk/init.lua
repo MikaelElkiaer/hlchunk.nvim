@@ -107,8 +107,13 @@ function ChunkMod:get_chunk_data(range, virt_text_list, row_list, virt_text_win_
         vim.list_extend(virt_text_win_col_list, rangeFromTo(virt_text_win_col + #char_list - 1, virt_text_win_col, -1))
     end
 
-    local mid_char_nums = range.finish - range.start - 1
-    vim.list_extend(row_list, rangeFromTo((range.start + 1), (range.finish - 1)))
+    local mid_finish = range.finish - 1
+    -- A block without a closing line at its own indent (YAML, Python) ends on content: draw through it.
+    if self.conf.straight and end_blank_len > beg_blank_len then
+        mid_finish = range.finish
+    end
+    local mid_char_nums = mid_finish - range.start
+    vim.list_extend(row_list, rangeFromTo((range.start + 1), mid_finish))
     vim.list_extend(virt_text_win_col_list, vim.fn["repeat"]({ start_col - self.meta.leftcol }, mid_char_nums))
     local mid = glyphs.vertical_line:rep(mid_char_nums)
     local chars

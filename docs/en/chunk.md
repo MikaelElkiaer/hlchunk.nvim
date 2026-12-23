@@ -37,7 +37,7 @@ local default_conf = {
 The unique configuration options are `use_treesitter`, `chars`, `textobject`, `max_file_size`, `error_sign`, `duration`, `delay` and `straight`
 
 - `use_treesitter` is used to control whether to use treesitter to highlight code blocks. The default is true.
-  If this field is set to true, it finds the matching node type by searching the tree nodes from bottom to top to obtain the corresponding chunk range. If set to false, it will use Vim's `searchpair` to find the nearest braces to infer the position (which is why it cannot be used normally in scripting languages like Python). And after `v1.2.1`, it's no longer recommended to use `treesitter` to get indent.
+  If this field is set to true, it finds the matching node type by searching the tree nodes from bottom to top to obtain the corresponding chunk range. If set to false, it will use Vim's `searchpair` to find the nearest braces to infer the position (which is why it cannot be used normally in scripting languages like Python). And after `v1.2.1`, it's no longer recommended to use `treesitter` to get indent. For blocks without a closing line (e.g. YAML, Python), the line that opens a block belongs to the enclosing block, so the cursor on a key shows the block the key is in.
 
 - `chars` is a table, where the characters in it are used to render the chunk. This table contains six parts:
 
@@ -74,7 +74,7 @@ The unique configuration options are `use_treesitter`, `chars`, `textobject`, `m
 
 - `delay` is a number, with a default of `300` ms. It is used to control the delay of the animation. If set to `0`, animation will be removed.
 
-- `straight` is a boolean value, which is false by default. When set to true, the chunk is rendered as a straight vertical line aligned to the block's indentation level, without the curved top (`╭─`) and bottom (`╰─>`) connectors. This gives a simpler, indent-guide-like appearance.
+- `straight` is a boolean value, which is false by default. When set to true, the chunk is rendered as a straight vertical line aligned to the block's indentation level, without the curved top (`╭─`) and bottom (`╰─>`) connectors. This gives a simpler, indent-guide-like appearance. For blocks without a closing line at their own indentation (e.g. YAML, Python), the line extends through the block's last row.
 
 For the general configurations (mentioned in the [README](../../README.md)), only a few need special attention:
 
