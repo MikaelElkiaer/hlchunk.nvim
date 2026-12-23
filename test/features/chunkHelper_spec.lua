@@ -136,6 +136,29 @@ describe("chunkHelper.get_chunk_range with treesitter", function()
         assert.same({ 0, 3 }, { range_at(1, 2) })
     end)
 
+    local has_python = #vim.api.nvim_get_runtime_file("parser/python.*", false) > 0
+    local test_python = has_python and it or pending
+    test_python("splits an if statement at its elif and else clauses", function()
+        vim.bo[bufnr].filetype = "python"
+        vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {
+            "def f():",
+            "    if a:",
+            "        x()",
+            "",
+            "    elif b:",
+            "        y()",
+            "    else:",
+            "        z()",
+        })
+        vim.treesitter.get_parser(bufnr, "python"):parse()
+
+        assert.same({ 0, 7 }, { range_at(1, 4) }) -- on if: the function
+        assert.same({ 1, 2 }, { range_at(2, 8) }) -- in if body: the if branch
+        assert.same({ 0, 7 }, { range_at(4, 4) }) -- on elif: the function
+        assert.same({ 4, 5 }, { range_at(5, 8) }) -- in elif body: the elif branch
+        assert.same({ 6, 7 }, { range_at(7, 8) }) -- in else body: the else branch
+    end)
+
     it("keeps the block a line opens when it has a closing line", function()
         vim.bo[bufnr].filetype = "lua"
         vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, {

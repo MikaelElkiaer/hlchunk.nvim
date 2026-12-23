@@ -85,6 +85,21 @@ local function trim_trailing_comments(bufnr, node_start, node_end)
     return node_end
 end
 
+---End a block before its first child that starts on a later row at the block's own column:
+---a sibling clause such as `elif`, `else` or `except` of a Python `if` or `try`.
+---@param node TSNode
+---@return number node_end 0-index
+local function cut_before_aligned_clause(node)
+    local node_start, start_col, node_end = node:range()
+    for child in node:iter_children() do
+        local child_row, child_col = child:start()
+        if child_row > node_start and child_col == start_col then
+            return child_row - 1
+        end
+    end
+    return node_end
+end
+
 ---@param pos HlChunk.Pos 0-index for row, 0-index for col, API-indexing
 local function get_chunk_range_by_treesitter(pos)
     if not has_treesitter(pos.bufnr) then
@@ -108,12 +123,16 @@ local function get_chunk_range_by_treesitter(pos)
         local node_start, _, node_end, _ = cursor_node:range()
         if is_suit_type(node_type) then
             node_end = trim_trailing_comments(pos.bufnr, node_start, node_end)
-            -- after trimming, the cursor may sit on a comment outside the node
+            -- a block without a closing line (YAML, Python) ends on a row indented deeper than its first
+            local unclosed = cFunc.get_indent(pos.bufnr, node_end) > cFunc.get_indent(pos.bufnr, node_start)
+            if unclosed then
+                node_end = trim_trailing_comments(pos.bufnr, node_start, cut_before_aligned_clause(cursor_node))
+            end
+            -- after trimming, the cursor may sit on a row outside the node
             local contains_cursor = node_start ~= node_end and node_end >= pos.row
-            -- A block without a closing line (YAML, Python) is opened by its first row, which
-            -- belongs to the enclosing block, as the rows around it at the same indent do.
-            local opened_on_cursor_row = node_start == pos.row
-                and cFunc.get_indent(pos.bufnr, node_end) > cFunc.get_indent(pos.bufnr, node_start)
+            -- Such a block is opened by its first row, which belongs to the enclosing block,
+            -- as the rows around it at the same indent do.
+            local opened_on_cursor_row = unclosed and node_start == pos.row
             if contains_cursor and not opened_on_cursor_row then
                 return cursor_node:has_error() and chunkHelper.CHUNK_RANGE_RET.CHUNK_ERR
                     or chunkHelper.CHUNK_RANGE_RET.OK,
