@@ -101,7 +101,8 @@ local function cut_before_aligned_clause(node)
 end
 
 ---@param pos HlChunk.Pos 0-index for row, 0-index for col, API-indexing
-local function get_chunk_range_by_treesitter(pos)
+---@param indent_scope? boolean pick blocks without a closing line by indentation
+local function get_chunk_range_by_treesitter(pos, indent_scope)
     if not has_treesitter(pos.bufnr) then
         return chunkHelper.CHUNK_RANGE_RET.NO_TS, Scope(pos.bufnr, -1, -1)
     end
@@ -125,14 +126,14 @@ local function get_chunk_range_by_treesitter(pos)
             node_end = trim_trailing_comments(pos.bufnr, node_start, node_end)
             -- a block without a closing line (YAML, Python) ends on a row indented deeper than its first
             local unclosed = cFunc.get_indent(pos.bufnr, node_end) > cFunc.get_indent(pos.bufnr, node_start)
-            if unclosed then
+            if indent_scope and unclosed then
                 node_end = trim_trailing_comments(pos.bufnr, node_start, cut_before_aligned_clause(cursor_node))
             end
             -- after trimming, the cursor may sit on a row outside the node
             local contains_cursor = node_start ~= node_end and node_end >= pos.row
             -- Such a block is opened by its first row, which belongs to the enclosing block,
             -- as the rows around it at the same indent do.
-            local opened_on_cursor_row = unclosed and node_start == pos.row
+            local opened_on_cursor_row = indent_scope and unclosed and node_start == pos.row
             if contains_cursor and not opened_on_cursor_row then
                 return cursor_node:has_error() and chunkHelper.CHUNK_RANGE_RET.CHUNK_ERR
                     or chunkHelper.CHUNK_RANGE_RET.OK,
@@ -148,14 +149,14 @@ local function get_chunk_range_by_treesitter(pos)
     return chunkHelper.CHUNK_RANGE_RET.NO_CHUNK, Scope(pos.bufnr, -1, -1)
 end
 
----@param opts? {pos: HlChunk.Pos, use_treesitter: boolean}
+---@param opts? {pos: HlChunk.Pos, use_treesitter: boolean, indent_scope?: boolean}
 ---@return CHUNK_RANGE_RETCODE enum
 ---@return HlChunk.Scope
 function chunkHelper.get_chunk_range(opts)
     opts = opts or { use_treesitter = false }
 
     if opts.use_treesitter then
-        return get_chunk_range_by_treesitter(opts.pos)
+        return get_chunk_range_by_treesitter(opts.pos, opts.indent_scope)
     else
         return get_chunk_range_by_context(opts.pos)
     end

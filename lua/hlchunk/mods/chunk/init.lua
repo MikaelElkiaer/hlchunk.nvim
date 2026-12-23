@@ -207,6 +207,7 @@ function ChunkMod:createAutocmd()
         local ret_code, range = chunkHelper.get_chunk_range({
             pos = Pos(bufnr, pos[1] - 1, pos[2]),
             use_treesitter = self.conf.use_treesitter,
+            indent_scope = self.conf.indent_scope,
         })
         api.nvim_win_call(winid, function()
             self.meta.shiftwidth = cFunc.get_sw(bufnr)
@@ -312,6 +313,7 @@ function ChunkMod:setupTextobject()
         local retcode, cur_chunk_range = chunkHelper.get_chunk_range({
             pos = { bufnr = 0, row = pos[1] - 1, col = pos[2] },
             use_treesitter = self.conf.use_treesitter,
+            indent_scope = self.conf.indent_scope,
         })
         if retcode ~= CHUNK_RANGE_RET.OK then
             return

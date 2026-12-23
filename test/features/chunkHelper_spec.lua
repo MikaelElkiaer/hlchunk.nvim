@@ -101,10 +101,11 @@ describe("chunkHelper.get_chunk_range with treesitter", function()
     end)
 
     ---@return number, number
-    local function range_at(row, col)
+    local function range_at(row, col, indent_scope)
         local _, scope = chunkHelper.get_chunk_range({
             pos = { bufnr = bufnr, row = row, col = col },
             use_treesitter = true,
+            indent_scope = indent_scope,
         })
         return scope.start, scope.finish
     end
@@ -133,7 +134,9 @@ describe("chunkHelper.get_chunk_range with treesitter", function()
         vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, { "root:", "  a:", "    x: 1", "  b: 2" })
         vim.treesitter.get_parser(bufnr, "yaml"):parse()
 
-        assert.same({ 0, 3 }, { range_at(1, 2) })
+        assert.same({ 0, 3 }, { range_at(1, 2, true) })
+        -- off by default: the block the key opens
+        assert.same({ 1, 2 }, { range_at(1, 2) })
     end)
 
     local has_python = #vim.api.nvim_get_runtime_file("parser/python.*", false) > 0
@@ -152,11 +155,13 @@ describe("chunkHelper.get_chunk_range with treesitter", function()
         })
         vim.treesitter.get_parser(bufnr, "python"):parse()
 
-        assert.same({ 0, 7 }, { range_at(1, 4) }) -- on if: the function
-        assert.same({ 1, 2 }, { range_at(2, 8) }) -- in if body: the if branch
-        assert.same({ 0, 7 }, { range_at(4, 4) }) -- on elif: the function
-        assert.same({ 4, 5 }, { range_at(5, 8) }) -- in elif body: the elif branch
-        assert.same({ 6, 7 }, { range_at(7, 8) }) -- in else body: the else branch
+        assert.same({ 0, 7 }, { range_at(1, 4, true) }) -- on if: the function
+        assert.same({ 1, 2 }, { range_at(2, 8, true) }) -- in if body: the if branch
+        assert.same({ 0, 7 }, { range_at(4, 4, true) }) -- on elif: the function
+        assert.same({ 4, 5 }, { range_at(5, 8, true) }) -- in elif body: the elif branch
+        assert.same({ 6, 7 }, { range_at(7, 8, true) }) -- in else body: the else branch
+        -- off by default: the whole if statement
+        assert.same({ 1, 7 }, { range_at(2, 8) })
     end)
 
     it("keeps the block a line opens when it has a closing line", function()
@@ -170,6 +175,6 @@ describe("chunkHelper.get_chunk_range with treesitter", function()
         })
         vim.treesitter.get_parser(bufnr, "lua"):parse()
 
-        assert.same({ 1, 3 }, { range_at(1, 2) })
+        assert.same({ 1, 3 }, { range_at(1, 2, true) })
     end)
 end)

@@ -12,6 +12,7 @@ local BaseConf = require("hlchunk.mods.base_mod.base_conf")
 ---@field max_file_size? number
 ---@field error_sign? boolean
 ---@field straight? boolean
+---@field indent_scope? boolean
 
 ---@class HlChunk.ChunkConf : HlChunk.BaseConf
 ---@field use_treesitter boolean
@@ -22,6 +23,7 @@ local BaseConf = require("hlchunk.mods.base_mod.base_conf")
 ---@field duration number
 ---@field delay number
 ---@field straight boolean
+---@field indent_scope boolean
 ---@overload fun(conf?: table): HlChunk.ChunkConf
 local ChunkConf = class(BaseConf, function(self, conf)
     local default_conf = {
@@ -43,6 +45,7 @@ local ChunkConf = class(BaseConf, function(self, conf)
         max_file_size = 1024 * 1024,
         error_sign = true,
         straight = false,
+        indent_scope = false,
         duration = 200,
         delay = 300,
     }
@@ -58,6 +61,7 @@ local ChunkConf = class(BaseConf, function(self, conf)
     self.duration = conf.duration
     self.delay = conf.delay
     self.straight = conf.straight
+    self.indent_scope = conf.indent_scope
 end)
 
 return ChunkConf
